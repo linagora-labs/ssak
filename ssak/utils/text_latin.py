@@ -131,10 +131,11 @@ def format_text_latin(
 
         text = re.sub("[’‘ʼ′]", "'", text)
         text = normalize_dashes(text)
-        if remove_disfluencies:
-            text = _remove_disfluencies(text, lang)
         text = join_acronyms(text)
         text = expand_titles(text, lang)
+        # After the titles ("MM. Dupont" is not the disfluency "mm")
+        if remove_disfluencies:
+            text = _remove_disfluencies(text, lang)
         if convert_numbers:
             text = expand_units(text, lang)
 

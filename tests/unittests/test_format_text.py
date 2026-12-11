@@ -232,6 +232,14 @@ class TestFormatTextLatin(Test):
                 "Dr Martin et Dr. Martin": "docteur martin et docteur martin",
                 "Pr Durand, Mme Dupont et Mlle. Dupont": "professeur durand madame dupont et mademoiselle dupont",
                 "le plan M. est": "le plan m est",
+                "M. le maire, M. de Gaulle, M. l'abbé et MM. les députés": "monsieur le maire monsieur de gaulle monsieur l' abbé et messieurs les députés",
+                "St Martin, Ste Anne, St. Paul": "saint martin sainte anne saint paul",
+                "la rue St-Denis et Ste-Foy": "la rue saint-denis et sainte-foy",
+                "le capitaine Stéphane": "le capitaine stéphane",
+                "en 52 av. J.-C. et 30 apr. J.-C.": "en cinquante-deux avant jésus-christ et trente après jésus-christ",
+                "avant J.-C. et après J-C": "avant jésus-christ et après jésus-christ",
+                "c.-à-d. ceci, c-à-d cela, c. à d. tout": "c' est-à-dire ceci c' est-à-dire cela c' est-à-dire tout",
+                "p. ex. ceci, p.ex. cela": "par exemple ceci par exemple cela",
             },
             "en": {
                 "Mr. Smith and Dr. Smith": "mister smith and doctor smith",
@@ -251,8 +259,15 @@ class TestFormatTextLatin(Test):
             "Non ! Dr. Martin": "Non! Docteur Martin",
             "« M. Dupont », oui, M. Durand": "Monsieur Dupont, oui, monsieur Durand",
             "Alors... M. Dupont": "Alors... monsieur Dupont",
+            "St-Denis et St Martin": "Saint-Denis et saint Martin",
+            "Page 3. P. ex. ceci, c.-à-d. cela": "Page trois. Par exemple ceci, c' est-à-dire cela",
+            # A dot at the end also ends the sentence
+            "En 52 av. J.-C.": "En cinquante-deux avant Jésus-Christ.",
+            "Voir p. ex.": "Voir par exemple.",
         }.items():
             self.assertEqual(format_text_latin(text, lower_case=False, keep_punc=True), expected)
+        # Not the abbreviation of Jésus-Christ
+        self.assertNotIn("Jésus", format_text_latin("J.-C. Decaux", lower_case=False, keep_punc=True))
 
     def test_units(self):
         for lang, texts in {
@@ -671,6 +686,8 @@ class TestFormatTextLatin(Test):
         # Not by default in format_text
         self.assertEqual(format_text_latin("euh le hum matin"), "euh le hum matin")
         self.assertEqual(format_text_latin("euh le hum matin", remove_disfluencies=True), "le matin")
+        # A title is not the disfluency "mm"
+        self.assertEqual(format_text_latin("Euh, avec MM. Dupont et Durand", remove_disfluencies=True), "avec messieurs dupont et durand")
         # By default in the WER
         for ref, pred, lang in [("euh le matin", "le matin hum", "fr"), ("uh yes", "yes um", "en")]:
             self.assertEqual(compute_wer([ref], [pred], language=lang)["wer"], 0)
@@ -681,6 +698,12 @@ class TestFormatTextLatin(Test):
         for lang, texts in {
             "fr": [
                 ("M. Dupont", "monsieur Dupont"),
+                ("avec MM. Dupont et Durand", "avec messieurs Dupont et Durand"),
+                ("M. le maire", "monsieur le maire"),
+                ("rue St-Denis", "rue Saint-Denis"),
+                ("52 av. J.-C.", "cinquante-deux avant Jésus-Christ"),
+                ("c.-à-d.", "c'est-à-dire"),
+                ("p. ex.", "par exemple"),
                 ("10 km", "dix kilomètres"),
                 ("5 km/h", "cinq kilomètres par heure"),
                 ("la S.N.C.F.", "la SNCF"),
@@ -1013,7 +1036,8 @@ class TestFormatTextLatin(Test):
             ("venu.il est", "venu il est", "venu . il est"),
             ("là-dessus.fr. Et", "là dessus fr et", "là dessus . fr . et"),
             ("quel marché.fr. Je", "quel marché fr je", "quel marché . fr . je"),
-            ("50 avant J.-C. à Rome", "cinquante avant j c à rome", "cinquante avant j . , c . à rome"),
+            ("50 avant J.-C. à Rome", "cinquante avant jésus christ à rome", "cinquante avant jésus christ à rome"),
+            ("J.-C. Decaux à Rome", "j c decaux à rome", "j . , c . decaux à rome"),
             ("H.Paradoxaï", "h paradoxaï", "h . paradoxaï"),
             ("etc.?", "et cetera", "et cetera ?"),
             ("prénom.nom.", "prénom nom", "prénom . nom ."),

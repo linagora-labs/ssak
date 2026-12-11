@@ -1,6 +1,6 @@
 """
 Different ways to write the same words:
-- join_acronyms ("S.N.C.F." -> "SNCF"), expand_titles ("Dr. Smith" -> "Doctor Smith"), expand_units ("10 km" -> "10 kilomètres")
+- join_acronyms ("S.N.C.F." -> "SNCF"), expand_titles ("Dr. Smith" -> "Doctor Smith", "p. ex." -> "par exemple"), expand_units ("10 km" -> "10 kilomètres")
 - normalize_spelling: single spelling of the words whose spelling depends on the country, or on the spelling reform
 - remove_disfluencies ("euh", "uh", "hmm", ...)
 The case is kept (used by format_text, which then lowers the case if asked to).
@@ -30,15 +30,32 @@ def join_acronyms(text):
 # Titles and other abbreviations
 
 _capitalized = r"(?=\s+[^\W\d_a-zà-öø-ÿ])"
+_capitalized_after_dash = r"(?=-[^\W\d_a-zà-öø-ÿ])"
+# "M. le maire", "M. de Gaulle", "MM. les députés", "M. l'abbé" (but not "le plan M. est")
+_article_fr = r"(?=\s+(?:(?:le|la|les|de|du|des)\b|[ld]'))"
 _TITLES = {
     "fr": [
         (r"\bMM\." + _capitalized, "messieurs"),
         (r"\bM\." + _capitalized, "monsieur"),
+        (r"\bMM\." + _article_fr, "messieurs"),
+        (r"\bM\." + _article_fr, "monsieur"),
         (r"\bMr\.?" + _capitalized, "monsieur"),
         (r"\bDr\.?" + _capitalized, "docteur"),
         (r"\bPr\.?" + _capitalized, "professeur"),
         (r"\bMme\.?" + _capitalized, "madame"),
         (r"\bMlle\.?" + _capitalized, "mademoiselle"),
+        # Place names keep their capital ("St-Denis" -> "Saint-Denis"), not the saints ("St Martin" -> "saint Martin")
+        (r"\bSt" + _capitalized_after_dash, "Saint"),
+        (r"\bSte" + _capitalized_after_dash, "Sainte"),
+        (r"\bSt\.?" + _capitalized, "saint"),
+        (r"\bSte\.?" + _capitalized, "sainte"),
+        # Other abbreviations
+        # (only after "avant" or "après": "J.-C." alone can be the initials of a first name, as "Jean-Claude")
+        (r"\b[Aa]v\.?\s+J\.?\s*-\s*C\b\.?", "avant Jésus-Christ"),
+        (r"\b[Aa]pr\.?\s+J\.?\s*-\s*C\b\.?", "après Jésus-Christ"),
+        (r"(?<=\b[Aa]vant )J\.?\s*-\s*C\b\.?|(?<=\b[Aa]près )J\.?\s*-\s*C\b\.?", "Jésus-Christ"),
+        (r"\b[Cc]\.?[\s-]*à[\s.-]*d\b\.?", "c'est-à-dire"),
+        (r"\b[Pp]\.\s*ex\b\.?", "par exemple"),
     ],
     "en": [
         (r"\bMr\.?" + _capitalized, "Mister"),
@@ -52,12 +69,20 @@ _TITLES = {
 
 
 def expand_titles(text, lang):
-    """ "Dr. Smith" -> "Doctor Smith", "avec M. Dupont" -> "avec monsieur Dupont" (with a capital letter at the beginning of a sentence)"""
+    """
+    "Dr. Smith" -> "Doctor Smith", "avec M. Dupont" -> "avec monsieur Dupont" (with a capital letter at the beginning of a sentence),
+    and other abbreviations: "St-Denis" -> "Saint-Denis", "p. ex." -> "par exemple", "52 av. J.-C." -> "52 avant Jésus-Christ"
+    """
 
     def expand(match, replacement):
         # (an ellipsis does not end a sentence)
         starts = re.search(r"(?:^|(?:(?<!\.)\.|[?!])\s)[^\w.,;:]*$", text[: match.start()])
-        return replacement[0].upper() + replacement[1:] if starts else replacement
+        if starts:
+            replacement = replacement[0].upper() + replacement[1:]
+        # A dot at the end of the text also ends the sentence, and is kept
+        if match.group().endswith(".") and not text[match.end() :].strip():
+            replacement += "."
+        return replacement
 
     for pattern, replacement in _TITLES.get(lang, []):
         text = re.sub(pattern, lambda m, r=replacement: expand(m, r), text)
